@@ -23,7 +23,7 @@ class PartyMusicSystem {
         this.ctx.resume();
       }
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
       this.masterGain.connect(this.ctx.destination);
       this.isPlaying = true;
 
@@ -84,7 +84,7 @@ class PartyMusicSystem {
 
   public setMuted(muted: boolean) {
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setValueAtTime(muted ? 0 : 0.18, this.ctx.currentTime);
+      this.masterGain.gain.setValueAtTime(muted ? 0 : 1.0, this.ctx.currentTime);
     }
   }
 
@@ -270,7 +270,7 @@ export default function PartyTheme({
         const approxDb = Math.min(100, Math.round(30 + avg * 0.85));
         setDbLevel(approxDb);
 
-        if (approxDb >= 72) {
+        if (approxDb >= 60) {
           openDoorAndEnter();
           return;
         }
@@ -428,7 +428,7 @@ export default function PartyTheme({
                 Shout &ldquo;WOOAAHHH!&rdquo;
               </h2>
               <p className="text-xs sm:text-sm text-gray-400 mb-6">
-                Hit <span className="text-fuchsia-400 font-bold">72 dB</span> on the Shormeter to unlock the party
+                Hit <span className="text-fuchsia-400 font-bold">60 dB</span> on the Shormeter to unlock the party
               </p>
 
               {/* Live Shormeter */}
@@ -438,15 +438,15 @@ export default function PartyTheme({
                     <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
                       🎤 Shormeter Live
                     </span>
-                    <span className={`text-2xl font-black tabular-nums ${dbLevel >= 72 ? "text-green-400" : "text-white"}`}>
-                      {dbLevel} <span className="text-xs font-semibold text-gray-400">/ 72 dB</span>
+                    <span className={`text-2xl font-black tabular-nums ${dbLevel >= 60 ? "text-green-400" : "text-white"}`}>
+                      {dbLevel} <span className="text-xs font-semibold text-gray-400">/ 60 dB</span>
                     </span>
                   </div>
 
                   {/* Segmented Equalizer / Shormeter Bar */}
                   <div className="w-full h-5 bg-black/60 rounded-full overflow-hidden border border-white/10 p-0.5">
                     <div
-                      style={{ width: `${Math.min(100, (dbLevel / 72) * 100)}%` }}
+                      style={{ width: `${Math.min(100, (dbLevel / 60) * 100)}%` }}
                       className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-rose-500 shadow-[0_0_15px_rgba(232,121,249,0.7)] transition-all duration-75"
                     />
                   </div>
