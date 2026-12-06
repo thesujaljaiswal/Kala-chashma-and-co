@@ -1,5 +1,184 @@
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import confetti from "canvas-confetti";
 import { ThemeProps } from "../ThemeProps";
+
+// Simple Web Audio API Party Groove Synthesizer
+class PartyMusicSystem {
+  private ctx: AudioContext | null = null;
+  private isPlaying = false;
+  private intervalId: ReturnType<typeof setInterval> | null = null;
+  private masterGain: GainNode | null = null;
+  private step = 0;
+
+  public start() {
+    if (this.isPlaying) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!this.ctx) {
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx.state === "suspended") {
+        this.ctx.resume();
+      }
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+      this.masterGain.connect(this.ctx.destination);
+      this.isPlaying = true;
+
+      // 120 BPM -> 125ms per 16th note, play every 250ms (8th notes)
+      const bassNotes = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+      this.intervalId = setInterval(() => {
+        if (!this.ctx || !this.masterGain || !this.isPlaying) return;
+        const now = this.ctx.currentTime;
+
+        // Kick on every 2nd step (quarter notes)
+        if (this.step % 2 === 0) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+          gain.gain.setValueAtTime(0.7, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        }
+
+        // Groovy bassline
+        const freq = bassNotes[this.step % bassNotes.length];
+        const bassOsc = this.ctx.createOscillator();
+        const bassGain = this.ctx.createGain();
+        bassOsc.type = "triangle";
+        bassOsc.frequency.setValueAtTime(freq, now);
+        bassGain.gain.setValueAtTime(0.28, now);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        bassOsc.connect(bassGain);
+        bassGain.connect(this.masterGain);
+        bassOsc.start(now);
+        bassOsc.stop(now + 0.21);
+
+        // Soft hi-hat on off-beats
+        if (this.step % 2 === 1) {
+          const hatOsc = this.ctx.createOscillator();
+          const hatGain = this.ctx.createGain();
+          hatOsc.type = "square";
+          hatOsc.frequency.setValueAtTime(6000, now);
+          hatGain.gain.setValueAtTime(0.05, now);
+          hatGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+          hatOsc.connect(hatGain);
+          hatGain.connect(this.masterGain);
+          hatOsc.start(now);
+          hatOsc.stop(now + 0.05);
+        }
+
+        this.step++;
+      }, 250);
+    } catch {
+      // Ignore audio errors if blocked by browser
+    }
+  }
+
+  public setMuted(muted: boolean) {
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(muted ? 0 : 0.18, this.ctx.currentTime);
+    }
+  }
+
+  public stop() {
+    this.isPlaying = false;
+    if (this.intervalId) {
+      clearInterval(this.intervalId);
+      this.intervalId = null;
+    }
+    if (this.ctx) {
+      this.ctx.close().catch(() => {});
+      this.ctx = null;
+    }
+  }
+}
+
+// Pre-computed floating disco bokeh & light glints
+const DISCO_PARTICLES = Array.from({ length: 36 }, (_, i) => {
+  const colors = [
+    "bg-fuchsia-400",
+    "bg-cyan-400",
+    "bg-purple-400",
+    "bg-amber-300",
+    "bg-white",
+  ];
+  return {
+    id: i,
+    left: `${(i * 2.8 + ((i * 11) % 17)) % 96}%`,
+    top: `${(i * 3.7 + ((i * 13) % 23)) % 92}%`,
+    size: 2 + (i % 5) * 1.5,
+    color: colors[i % colors.length],
+    delay: (i % 8) * 0.35,
+    duration: 2.5 + (i % 6) * 0.6,
+    xDrift: (i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 8),
+  };
+});
+
+function DiscoBall({ size = 140 }: { size?: number }) {
+  const tileSize = Math.max(8, Math.round(size / 11));
+  return (
+    <div
+      className="relative flex flex-col items-center select-none pointer-events-none"
+      style={{ width: size }}
+    >
+      {/* Hanging metallic chain */}
+      <div className="w-[2px] h-16 bg-gradient-to-b from-transparent via-gray-300 to-white shadow-[0_0_8px_rgba(255,255,255,0.6)]" />
+
+      {/* Outer Halo Glow */}
+      <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+        <motion.div
+          animate={{ scale: [1, 1.12, 1], opacity: [0.45, 0.75, 0.45] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -inset-4 rounded-full bg-[radial-gradient(circle,_rgba(232,121,249,0.45),_rgba(34,211,238,0.25),_transparent_70%)] blur-xl"
+        />
+
+        {/* Mirror Ball Sphere */}
+        <div
+          style={{ width: size, height: size }}
+          className="relative rounded-full overflow-hidden shadow-[0_0_45px_rgba(217,70,239,0.5),0_0_85px_rgba(34,211,238,0.3),inset_-12px_-12px_28px_rgba(0,0,0,0.85)] border border-white/30 bg-[#0f172a]"
+        >
+          {/* Spherical base shading */}
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_32%_28%,_#ffffff_0%,_#e2e8f0_18%,_#64748b_50%,_#090d16_92%)]" />
+
+          {/* Rotating mirror facet band */}
+          <motion.div
+            animate={{ x: ["-50%", "0%"] }}
+            transition={{ duration: 4.5, repeat: Infinity, ease: "linear" }}
+            className="absolute inset-y-0 left-0 w-[200%] opacity-90 mix-blend-overlay"
+            style={{
+              backgroundImage: `
+                linear-gradient(to right, rgba(255,255,255,0.7) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.7) 1px, transparent 1px),
+                radial-gradient(circle at 25% 35%, rgba(255,255,255,0.9), transparent 18%),
+                radial-gradient(circle at 75% 60%, rgba(34,211,238,0.85), transparent 20%)
+              `,
+              backgroundSize: `${tileSize}px ${tileSize}px, ${tileSize}px ${tileSize}px, 100% 100%, 100% 100%`,
+            }}
+          />
+
+          {/* Neon club reflections sweeping across the sphere */}
+          <motion.div
+            animate={{ opacity: [0.4, 0.85, 0.4], x: ["-25%", "25%", "-25%"] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+            className="absolute inset-0 bg-[radial-gradient(circle_at_72%_32%,_rgba(232,121,249,0.75),_transparent_45%),radial-gradient(circle_at_28%_68%,_rgba(34,211,238,0.75),_transparent_45%)] mix-blend-screen"
+          />
+
+          {/* Crisp spherical vignette & top-left specular shine */}
+          <div className="absolute inset-0 rounded-full shadow-[inset_0_0_22px_rgba(0,0,0,0.75)]" />
+          <div className="absolute top-[10%] left-[16%] w-[24%] h-[24%] rounded-full bg-white/80 blur-[3px]" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function PartyTheme({
   form,
@@ -18,17 +197,128 @@ export default function PartyTheme({
   setCurrentUndertakingField,
   totalPaymentAmount
 }: ThemeProps) {
-  
+  const [stage, setStage] = useState<"intro" | "door" | "form">("intro");
+  const [isDoorOpening, setIsDoorOpening] = useState(false);
+  const [dbLevel, setDbLevel] = useState(0);
+  const [micActive, setMicActive] = useState(false);
+  const [micDenied, setMicDenied] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+
+  const musicRef = useRef<PartyMusicSystem | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  const stopMic = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    setMicActive(false);
+  };
+
+  const openDoorAndEnter = () => {
+    if (isDoorOpening || stage === "form") return;
+    setIsDoorOpening(true);
+    stopMic();
+    if (!musicRef.current) {
+      musicRef.current = new PartyMusicSystem();
+    }
+    musicRef.current.start();
+
+    // Confetti burst!
+    confetti({
+      particleCount: 90,
+      spread: 80,
+      origin: { y: 0.55 },
+      colors: ["#e879f9", "#22d3ee", "#a855f7", "#fbbf24", "#ffffff"],
+    });
+
+    setStage("form");
+  };
+
+  const startMicListener = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      setMicActive(true);
+      setMicDenied(false);
+
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+      const tick = () => {
+        analyser.getByteFrequencyData(dataArray);
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const avg = sum / dataArray.length;
+        // Map roughly 0..120 -> 30..100 dB
+        const approxDb = Math.min(100, Math.round(30 + avg * 0.85));
+        setDbLevel(approxDb);
+
+        if (approxDb >= 72) {
+          openDoorAndEnter();
+          return;
+        }
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      setMicDenied(true);
+      setMicActive(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setStage("door");
+      startMicListener();
+    }, 2200);
+    return () => {
+      clearTimeout(timer);
+      stopMic();
+      musicRef.current?.stop();
+    };
+  }, []);
+
+  const toggleMute = () => {
+    const next = !isMuted;
+    setIsMuted(next);
+    musicRef.current?.setMuted(next);
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[#0a0a0f] relative overflow-hidden font-sans text-gray-200">
+    <div className="min-h-screen flex items-start sm:items-center justify-center pt-8 sm:pt-6 pb-6 px-4 bg-[#07070c] relative overflow-hidden font-sans text-gray-200">
       
       {/* Club Lighting / Laser Effects Background */}
-      <div className="fixed inset-0 z-0 pointer-events-none">
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
         {/* Pulsing deep bass background */}
         <motion.div 
-          animate={{ opacity: [0.3, 0.5, 0.3], scale: [1, 1.05, 1] }}
-          transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(67,56,202,0.15),_rgba(0,0,0,1))]"
+          animate={{ opacity: [0.35, 0.6, 0.35], scale: [1, 1.06, 1] }}
+          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,_rgba(168,85,247,0.22),_rgba(0,0,0,1))]"
+        />
+
+        {/* Sweeping Disco Light Beams */}
+        <motion.div
+          animate={{ rotate: [-18, 18, -18] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
+          style={{ transformOrigin: "50% 0%" }}
+          className="absolute -top-20 left-1/2 -translate-x-1/2 w-[140vw] h-[120vh] bg-[conic-gradient(from_180deg_at_50%_0%,transparent_0deg,rgba(232,121,249,0.12)_18deg,transparent_36deg,rgba(34,211,238,0.12)_54deg,transparent_72deg)] blur-xl"
         />
         
         {/* Moving Neon Orbs (cyan and purple) */}
@@ -37,7 +327,7 @@ export default function PartyTheme({
             x: ["-20%", "20%", "-10%", "-20%"],
             y: ["0%", "20%", "-20%", "0%"],
           }}
-          transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
           className="absolute top-1/4 left-1/4 w-[40vw] h-[40vw] bg-fuchsia-600/20 rounded-full blur-[120px] mix-blend-screen"
         />
         <motion.div 
@@ -45,21 +335,157 @@ export default function PartyTheme({
             x: ["20%", "-20%", "10%", "20%"],
             y: ["20%", "-10%", "30%", "20%"],
           }}
-          transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: 11, repeat: Infinity, ease: "linear" }}
           className="absolute bottom-1/4 right-1/4 w-[50vw] h-[50vw] bg-cyan-600/20 rounded-full blur-[150px] mix-blend-screen"
         />
         
         {/* Subtle Grid overlay for texture */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:32px_32px] opacity-20"></div>
+
+        {/* Floating Disco Bokeh & Sparkle Particles */}
+        {DISCO_PARTICLES.map((p) => (
+          <motion.div
+            key={p.id}
+            style={{ left: p.left, top: p.top, width: p.size, height: p.size }}
+            animate={{
+              opacity: [0.15, 0.9, 0.15],
+              scale: [0.8, 1.35, 0.8],
+              x: [0, p.xDrift, 0],
+              y: [0, -18, 0],
+            }}
+            transition={{
+              duration: p.duration,
+              delay: p.delay,
+              repeat: Infinity,
+              ease: "easeInOut",
+            }}
+            className={`absolute rounded-full ${p.color} blur-[0.5px] shadow-[0_0_8px_currentColor]`}
+          />
+        ))}
       </div>
 
-      <motion.main 
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 100, damping: 20 }}
-        className="w-full max-w-xl bg-[#12121a]/80 backdrop-blur-2xl border border-white/5 shadow-[0_0_40px_rgba(147,51,234,0.15)] rounded-3xl p-6 sm:p-10 relative z-10 my-8"
-      >
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 via-purple-500 to-fuchsia-500 rounded-t-3xl opacity-80"></div>
+      {/* Music Mute/Unmute Toggle when inside form */}
+      {stage === "form" && (
+        <button
+          type="button"
+          onClick={toggleMute}
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-all shadow-lg"
+        >
+          <span>{isMuted ? "🔇" : "🎵"}</span>
+          <span>{isMuted ? "Unmute" : "Party Beat"}</span>
+        </button>
+      )}
+
+      {/* Stage 1: Disco Ball Intro Overlay | Stage 2: VIP Door | Stage 3: Form */}
+      <AnimatePresence mode="wait">
+        {stage === "intro" ? (
+          <motion.div
+            key="disco-intro"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 1.08, filter: "blur(10px)" }}
+            transition={{ duration: 0.5 }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#07070c]/95 backdrop-blur-md"
+          >
+            <motion.div
+              initial={{ y: -260, scale: 0.7 }}
+              animate={{ y: 0, scale: 1 }}
+              transition={{ type: "spring", stiffness: 120, damping: 14 }}
+              className="flex flex-col items-center"
+            >
+              <DiscoBall size={160} />
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.45, duration: 0.5 }}
+                className="mt-8 text-center px-4"
+              >
+                <p className="text-xs font-bold tracking-[0.35em] uppercase text-fuchsia-400 mb-2">
+                  VIP Guestlist
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-white to-fuchsia-400">
+                  {form.name}
+                </h2>
+              </motion.div>
+            </motion.div>
+          </motion.div>
+        ) : stage === "door" ? (
+          <motion.div
+            key="shormeter-gate"
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 1.05, filter: "blur(6px)" }}
+            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-20 flex flex-col items-center justify-center w-full max-w-md px-4 text-center"
+          >
+            {/* Shormeter Card (Noise-First) */}
+            <div className="w-full bg-[#12121a]/90 backdrop-blur-2xl border border-white/10 rounded-3xl p-6 sm:p-8 shadow-[0_0_60px_rgba(217,70,239,0.2)]">
+              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-br from-fuchsia-500/20 to-cyan-500/20 border border-fuchsia-400/40 flex items-center justify-center shadow-[0_0_30px_rgba(217,70,239,0.35)]">
+                <span className="text-3xl">🔊</span>
+              </div>
+
+              <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-wide text-white mb-2">
+                Shout &ldquo;WOOAAHHH!&rdquo;
+              </h2>
+              <p className="text-xs sm:text-sm text-gray-400 mb-6">
+                Hit <span className="text-fuchsia-400 font-bold">72 dB</span> on the Shormeter to unlock the party
+              </p>
+
+              {/* Live Shormeter */}
+              {micActive ? (
+                <div className="space-y-3 mb-6">
+                  <div className="flex justify-between items-end">
+                    <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                      🎤 Shormeter Live
+                    </span>
+                    <span className={`text-2xl font-black tabular-nums ${dbLevel >= 72 ? "text-green-400" : "text-white"}`}>
+                      {dbLevel} <span className="text-xs font-semibold text-gray-400">/ 72 dB</span>
+                    </span>
+                  </div>
+
+                  {/* Segmented Equalizer / Shormeter Bar */}
+                  <div className="w-full h-5 bg-black/60 rounded-full overflow-hidden border border-white/10 p-0.5">
+                    <div
+                      style={{ width: `${Math.min(100, (dbLevel / 72) * 100)}%` }}
+                      className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-rose-500 shadow-[0_0_15px_rgba(232,121,249,0.7)] transition-all duration-75"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="mb-6">
+                  <button
+                    type="button"
+                    onClick={startMicListener}
+                    className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white text-sm font-bold uppercase tracking-wider transition-all shadow-[0_0_25px_rgba(217,70,239,0.4)]"
+                  >
+                    {micDenied ? "🎤 Mic Blocked — Allow Mic to Shout" : "🎤 Enable Mic & Shout"}
+                  </button>
+                </div>
+              )}
+
+              {/* Minimal CTA to enter without noise */}
+              <button
+                type="button"
+                onClick={openDoorAndEnter}
+                className="text-xs font-medium text-gray-400 hover:text-cyan-400 transition-colors underline underline-offset-4"
+              >
+                Enter quietly without noise →
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+          <motion.main 
+            key="party-form"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+            className="w-full max-w-xl bg-[#12121a]/80 backdrop-blur-2xl border border-white/10 shadow-[0_0_50px_rgba(168,85,247,0.22)] rounded-3xl p-6 sm:p-10 relative z-10 my-3"
+          >
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 via-purple-500 to-fuchsia-500 rounded-t-3xl opacity-90"></div>
+            {/* Mini hanging disco ball accent */}
+            <div className="flex justify-center -mt-14 mb-4">
+              <DiscoBall size={56} />
+            </div>
 
         {isSuccess ? (
           <motion.div 
@@ -72,21 +498,15 @@ export default function PartyTheme({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-4xl font-black text-white mb-4 tracking-tight uppercase">You're On The List</h2>
+            <h2 className="text-4xl font-black text-white mb-4 tracking-tight uppercase">You&apos;re On The List</h2>
             <p className="text-gray-400 text-lg">
-              Your RSVP has been secured. Get ready.
-              {form.isPaymentEnabled && totalPaymentAmount > 0 && <br/>}
-              {form.isPaymentEnabled && totalPaymentAmount > 0 && (
-                <span className="text-cyan-400 font-bold mt-4 block">
-                  Access pass pending payment verification.
-                </span>
-              )}
+              Tickets will be sent on mail.
             </p>
           </motion.div>
         ) : (
           <>
             <div className="mb-12 text-center">
-              <h1 className="text-4xl sm:text-5xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-tight uppercase">
+              <h1 className="text-3xl sm:text-4xl font-black mb-4 text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-400 tracking-tight uppercase break-words">
                 {form.name}
               </h1>
               {form.description ? (
@@ -303,7 +723,9 @@ export default function PartyTheme({
             </form>
           </>
         )}
-      </motion.main>
+          </motion.main>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {showUndertakingModal && (
@@ -324,11 +746,13 @@ export default function PartyTheme({
               
               <div className="bg-[#0a0a0f] border border-white/5 rounded-xl p-5 mb-8 h-[300px] overflow-y-auto text-sm text-gray-400 space-y-4 font-medium scrollbar-thin scrollbar-thumb-white/10">
                 <ol className="list-decimal pl-4 space-y-4 marker:text-purple-500">
-                  <li><strong className="text-gray-200">Accuracy:</strong> All information provided is accurate and true to the best of my knowledge.</li>
-                  <li><strong className="text-gray-200">Data Usage:</strong> I consent to my data being used for event organization and evaluation purposes.</li>
-                  <li><strong className="text-gray-200">Guidelines:</strong> I agree to abide by all conditions, rules, and dress codes set by the organizers.</li>
-                  <li><strong className="text-gray-200">Liability:</strong> I release the organizers, venue, and affiliates from any liabilities, claims, or damages.</li>
-                  <li><strong className="text-gray-200">Right of Admission:</strong> The organizers reserve the right of admission. RSVP does not guarantee entry.</li>
+                  <li><strong className="text-gray-200">Accurate Info &amp; ID:</strong> All details provided are true and accurate. I understand a valid government-issued ID may be required at the venue gate.</li>
+                  <li><strong className="text-gray-200">Dress Code &amp; Security:</strong> I agree to abide by the event&apos;s dress code, venue rules, and mandatory security/bag checks at entry.</li>
+                  <li><strong className="text-gray-200">Code of Conduct:</strong> I will maintain respectful behavior. Harassment, violence, or prohibited substances will result in immediate removal without refund.</li>
+                  <li><strong className="text-gray-200">Media &amp; Photo Consent:</strong> I grant the organizers full consent to capture and use photos/videos of me from the event for social media, promotional, and recap purposes.</li>
+                  <li><strong className="text-gray-200">Data &amp; Ticketing:</strong> I consent to my registration data being used for guestlist management, ticket delivery, and event communications.</li>
+                  <li><strong className="text-gray-200">Personal Belongings &amp; Liability:</strong> I attend at my own risk and release the organizers, artists, and venue from any liability for personal injury, loss, or stolen/damaged belongings.</li>
+                  <li><strong className="text-gray-200">Right of Admission:</strong> The organizers reserve the right of admission. Entry is subject to venue capacity, safety, and compliance with all event terms.</li>
                 </ol>
               </div>
               

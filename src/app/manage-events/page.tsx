@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import AdminSidebar from "@/components/AdminSidebar";
+import CustomDatePicker from "@/components/CustomDatePicker";
 import { getEvents, createEvent, updateEvent, deleteEvent } from "@/app/actions";
 
 export default function ManageEventsPage() {
@@ -175,12 +176,10 @@ export default function ManageEventsPage() {
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <label className="block text-sm font-semibold text-gray-300 mb-2">Date</label>
-                    <input
-                      type="date"
-                      required
+                    <CustomDatePicker
                       value={newEventDate}
-                      onChange={(e) => setNewEventDate(e.target.value)}
-                      className="w-full bg-black/20 border border-white/10 rounded-2xl px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+                      onChange={setNewEventDate}
+                      required
                     />
                   </div>
                 </div>
