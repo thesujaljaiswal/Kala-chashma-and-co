@@ -101,8 +101,8 @@ class PartyMusicSystem {
   }
 }
 
-// Pre-computed floating disco bokeh & light glints
-const DISCO_PARTICLES = Array.from({ length: 36 }, (_, i) => {
+// Pre-computed floating disco bokeh & light glints (kept lightweight for mobile 60fps)
+const DISCO_PARTICLES = Array.from({ length: 12 }, (_, i) => {
   const colors = [
     "bg-fuchsia-400",
     "bg-cyan-400",
@@ -112,13 +112,13 @@ const DISCO_PARTICLES = Array.from({ length: 36 }, (_, i) => {
   ];
   return {
     id: i,
-    left: `${(i * 2.8 + ((i * 11) % 17)) % 96}%`,
-    top: `${(i * 3.7 + ((i * 13) % 23)) % 92}%`,
-    size: 2 + (i % 5) * 1.5,
+    left: `${(i * 8.2 + ((i * 11) % 13)) % 92}%`,
+    top: `${(i * 7.5 + ((i * 13) % 19)) % 88}%`,
+    size: 3 + (i % 3) * 1.5,
     color: colors[i % colors.length],
-    delay: (i % 8) * 0.35,
-    duration: 2.5 + (i % 6) * 0.6,
-    xDrift: (i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 8),
+    delay: (i % 6) * 0.4,
+    duration: 3 + (i % 4) * 0.7,
+    xDrift: (i % 2 === 0 ? 1 : -1) * (10 + (i % 3) * 6),
   };
 });
 
@@ -244,7 +244,13 @@ export default function PartyTheme({
 
   const startMicListener = async () => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: false,
+        },
+      });
       streamRef.current = stream;
       setMicActive(true);
       setMicDenied(false);
@@ -266,11 +272,11 @@ export default function PartyTheme({
           sum += dataArray[i];
         }
         const avg = sum / dataArray.length;
-        // Map roughly 0..120 -> 30..100 dB
-        const approxDb = Math.min(100, Math.round(30 + avg * 0.85));
+        // Map roughly 0..120 -> 20..110 dB so quiet room stays ~25-35 dB and only loud shout/clap hits 100 dB
+        const approxDb = Math.min(110, Math.max(20, Math.round(20 + avg * 0.9)));
         setDbLevel(approxDb);
 
-        if (approxDb >= 60) {
+        if (approxDb >= 100) {
           openDoorAndEnter();
           return;
         }
@@ -304,54 +310,35 @@ export default function PartyTheme({
   return (
     <div className="min-h-screen flex items-start sm:items-center justify-center pt-8 sm:pt-6 pb-6 px-4 bg-[#07070c] relative overflow-hidden font-sans text-gray-200">
       
-      {/* Club Lighting / Laser Effects Background */}
+      {/* Club Lighting / Laser Effects Background (GPU-friendly for mobile) */}
       <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
-        {/* Pulsing deep bass background */}
-        <motion.div 
-          animate={{ opacity: [0.35, 0.6, 0.35], scale: [1, 1.06, 1] }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,_rgba(168,85,247,0.22),_rgba(0,0,0,1))]"
-        />
+        {/* Deep bass radial glow */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_20%,_rgba(168,85,247,0.22),_rgba(0,0,0,1))]" />
 
-        {/* Sweeping Disco Light Beams */}
+        {/* Sweeping Disco Light Beams (no heavy blur filter) */}
         <motion.div
-          animate={{ rotate: [-18, 18, -18] }}
-          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-          style={{ transformOrigin: "50% 0%" }}
-          className="absolute -top-20 left-1/2 -translate-x-1/2 w-[140vw] h-[120vh] bg-[conic-gradient(from_180deg_at_50%_0%,transparent_0deg,rgba(232,121,249,0.12)_18deg,transparent_36deg,rgba(34,211,238,0.12)_54deg,transparent_72deg)] blur-xl"
+          animate={{ rotate: [-15, 15, -15] }}
+          transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+          style={{ transformOrigin: "50% 0%", willChange: "transform" }}
+          className="absolute -top-20 left-1/2 -translate-x-1/2 w-[140vw] h-[120vh] bg-[conic-gradient(from_180deg_at_50%_0%,transparent_0deg,rgba(232,121,249,0.09)_18deg,transparent_36deg,rgba(34,211,238,0.09)_54deg,transparent_72deg)]"
         />
         
-        {/* Moving Neon Orbs (cyan and purple) */}
-        <motion.div 
-          animate={{ 
-            x: ["-20%", "20%", "-10%", "-20%"],
-            y: ["0%", "20%", "-20%", "0%"],
-          }}
-          transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
-          className="absolute top-1/4 left-1/4 w-[40vw] h-[40vw] bg-fuchsia-600/20 rounded-full blur-[120px] mix-blend-screen"
-        />
-        <motion.div 
-          animate={{ 
-            x: ["20%", "-20%", "10%", "20%"],
-            y: ["20%", "-10%", "30%", "20%"],
-          }}
-          transition={{ duration: 11, repeat: Infinity, ease: "linear" }}
-          className="absolute bottom-1/4 right-1/4 w-[50vw] h-[50vw] bg-cyan-600/20 rounded-full blur-[150px] mix-blend-screen"
-        />
+        {/* Lightweight Static Neon Ambient Glows (zero per-frame blur cost) */}
+        <div className="absolute top-0 left-0 w-[60vw] h-[60vw] bg-[radial-gradient(circle,_rgba(217,70,239,0.16),_transparent_70%)]" />
+        <div className="absolute bottom-0 right-0 w-[65vw] h-[65vw] bg-[radial-gradient(circle,_rgba(34,211,238,0.14),_transparent_70%)]" />
         
         {/* Subtle Grid overlay for texture */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:32px_32px] opacity-20"></div>
 
-        {/* Floating Disco Bokeh & Sparkle Particles */}
+        {/* Floating Disco Bokeh & Sparkle Particles (transform + opacity only) */}
         {DISCO_PARTICLES.map((p) => (
           <motion.div
             key={p.id}
-            style={{ left: p.left, top: p.top, width: p.size, height: p.size }}
+            style={{ left: p.left, top: p.top, width: p.size, height: p.size, willChange: "transform, opacity" }}
             animate={{
-              opacity: [0.15, 0.9, 0.15],
-              scale: [0.8, 1.35, 0.8],
+              opacity: [0.2, 0.85, 0.2],
               x: [0, p.xDrift, 0],
-              y: [0, -18, 0],
+              y: [0, -14, 0],
             }}
             transition={{
               duration: p.duration,
@@ -359,22 +346,11 @@ export default function PartyTheme({
               repeat: Infinity,
               ease: "easeInOut",
             }}
-            className={`absolute rounded-full ${p.color} blur-[0.5px] shadow-[0_0_8px_currentColor]`}
+            className={`absolute rounded-full ${p.color}`}
           />
         ))}
       </div>
 
-      {/* Music Mute/Unmute Toggle when inside form */}
-      {stage === "form" && (
-        <button
-          type="button"
-          onClick={toggleMute}
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-xs font-semibold text-white hover:bg-white/15 transition-all shadow-lg"
-        >
-          <span>{isMuted ? "🔇" : "🎵"}</span>
-          <span>{isMuted ? "Unmute" : "Party Beat"}</span>
-        </button>
-      )}
 
       {/* Stage 1: Disco Ball Intro Overlay | Stage 2: VIP Door | Stage 3: Form */}
       <AnimatePresence mode="wait">
@@ -428,7 +404,7 @@ export default function PartyTheme({
                 Shout &ldquo;WOOAAHHH!&rdquo;
               </h2>
               <p className="text-xs sm:text-sm text-gray-400 mb-6">
-                Hit <span className="text-fuchsia-400 font-bold">60 dB</span> on the Shormeter to unlock the party
+                Hit <span className="text-fuchsia-400 font-bold">100 dB</span> on the Shormeter to unlock the party
               </p>
 
               {/* Live Shormeter */}
@@ -438,15 +414,15 @@ export default function PartyTheme({
                     <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
                       🎤 Shormeter Live
                     </span>
-                    <span className={`text-2xl font-black tabular-nums ${dbLevel >= 60 ? "text-green-400" : "text-white"}`}>
-                      {dbLevel} <span className="text-xs font-semibold text-gray-400">/ 60 dB</span>
+                    <span className={`text-2xl font-black tabular-nums ${dbLevel >= 100 ? "text-green-400" : "text-white"}`}>
+                      {dbLevel} <span className="text-xs font-semibold text-gray-400">/ 100 dB</span>
                     </span>
                   </div>
 
                   {/* Segmented Equalizer / Shormeter Bar */}
                   <div className="w-full h-5 bg-black/60 rounded-full overflow-hidden border border-white/10 p-0.5">
                     <div
-                      style={{ width: `${Math.min(100, (dbLevel / 60) * 100)}%` }}
+                      style={{ width: `${Math.min(100, (dbLevel / 100) * 100)}%` }}
                       className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-fuchsia-500 to-rose-500 shadow-[0_0_15px_rgba(232,121,249,0.7)] transition-all duration-75"
                     />
                   </div>
@@ -479,11 +455,33 @@ export default function PartyTheme({
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-xl bg-[#12121a]/80 backdrop-blur-2xl border border-white/10 shadow-[0_0_50px_rgba(168,85,247,0.22)] rounded-3xl p-6 sm:p-10 relative z-10 my-3"
+            className="w-full max-w-xl bg-[#12121a]/95 sm:bg-[#12121a]/80 sm:backdrop-blur-xl border border-white/10 shadow-[0_0_40px_rgba(168,85,247,0.2)] rounded-3xl p-6 sm:p-10 relative z-10 my-3"
           >
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-cyan-500 via-purple-500 to-fuchsia-500 rounded-t-3xl opacity-90"></div>
-            {/* Mini hanging disco ball accent */}
-            <div className="flex justify-center -mt-14 mb-4">
+            {/* Mini hanging disco ball accent with interactive party controls */}
+            <div className="relative flex flex-col items-center -mt-14 mb-4">
+              <div className="w-full flex items-center justify-between px-1 sm:px-4 absolute top-14">
+                <button
+                  type="button"
+                  onClick={() =>
+                    confetti({
+                      particleCount: 45,
+                      spread: 60,
+                      origin: { y: 0.35 },
+                      colors: ["#e879f9", "#22d3ee", "#a855f7", "#fbbf24"],
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-fuchsia-500/20 border border-white/10 hover:border-fuchsia-400/50 text-[10px] font-bold tracking-wider uppercase text-fuchsia-300 transition-all active:scale-95"
+                >
+                  🎉 Confetti
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleMute}
+                  className="px-2.5 py-1 rounded-full bg-white/5 hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/50 text-[10px] font-bold tracking-wider uppercase text-cyan-300 transition-all active:scale-95"
+                >
+                  {isMuted ? "🔇 Muted" : "🎵 Beat On"}
+                </button>
+              </div>
               <DiscoBall size={56} />
             </div>
 
