@@ -579,7 +579,7 @@ export default function PartyTheme({
                     <div className="space-y-3 pt-2">
                       {field.options?.map((opt: string, i: number) => {
                         const currentVal = responses[field.label] || "";
-                        const selectedArr = currentVal ? currentVal.split(", ") : [];
+                        const selectedArr = (field.options || []).filter((o: string) => currentVal.includes(o));
                         const isChecked = selectedArr.includes(opt);
                         return (
                           <label key={i} className="flex items-center gap-4 cursor-pointer group bg-[#1a1a24] border border-white/5 p-3.5 rounded-xl hover:border-cyan-500/50 transition-colors">
@@ -591,7 +591,7 @@ export default function PartyTheme({
                               onChange={(e) => {
                                 const arr = [...selectedArr];
                                 if (e.target.checked) {
-                                  arr.push(opt);
+                                  if (!arr.includes(opt)) arr.push(opt);
                                 } else {
                                   const idx = arr.indexOf(opt);
                                   if (idx > -1) arr.splice(idx, 1);

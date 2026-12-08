@@ -418,6 +418,36 @@ export async function getFormResponses(formId: string) {
   }
 }
 
+export async function deleteFormResponse(responseId: string, formId: string) {
+  try {
+    await dbConnect();
+    const form = await FormModel.findById(formId).lean();
+    if (!form || form.isAcceptingResponses === false) {
+      return { success: false, error: "Cannot delete responses from a closed form." };
+    }
+
+    const responseDoc = await FormResponseModel.findById(responseId).lean();
+    if (responseDoc && Array.isArray(responseDoc.responses)) {
+      for (const item of responseDoc.responses) {
+        if (typeof item?.value === "string" && item.value.includes("res.cloudinary.com")) {
+          const match = item.value.match(/\/upload\/(?:v\d+\/)?(.+?)\.[a-zA-Z0-9]+(?:\?.*)?$/);
+          if (match && match[1]) {
+            await cloudinary.uploader.destroy(match[1]).catch((err) =>
+              console.warn("Cloudinary delete warning:", err)
+            );
+          }
+        }
+      }
+    }
+
+    await FormResponseModel.findByIdAndDelete(responseId);
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to delete form response:", error);
+    return { success: false, error: "Failed to delete response." };
+  }
+}
+
 // --- SELECTIONS ---
 export async function saveStationSelection(passengerName: string, phone: string, station: string, eventId: string) {
   try {

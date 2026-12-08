@@ -4,7 +4,7 @@ import { useState, useEffect, use } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import AdminSidebar from "@/components/AdminSidebar";
-import { getFormResponses, verifyFormPayment, getFormById } from "@/app/actions";
+import { getFormResponses, verifyFormPayment, getFormById, deleteFormResponse } from "@/app/actions";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -21,6 +21,9 @@ export default function FormResponsesPage({ params }: { params: Promise<{ id: st
   const [selectedResponse, setSelectedResponse] = useState<any>(null);
   const [selectedPaymentDetails, setSelectedPaymentDetails] = useState<any>(null);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [statusModal, setStatusModal] = useState<{ title: string; message: string; type: "success" | "error" } | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,11 +61,53 @@ export default function FormResponsesPage({ params }: { params: Promise<{ id: st
       }
       const updated = await getFormResponses(id);
       setResponses(updated);
-      alert("Payment verified and ticket sent successfully!");
+      setStatusModal({
+        title: "Ticket Sent!",
+        message: "Payment verified and ticket sent successfully via email.",
+        type: "success",
+      });
     } else {
-      alert(res.error ? `Failed: ${res.error}` : "Failed to verify payment");
+      setStatusModal({
+        title: "Verification Failed",
+        message: res.error ? `Failed: ${res.error}` : "Failed to verify payment.",
+        type: "error",
+      });
     }
     setIsVerifying(false);
+  };
+
+  const canDelete =
+    session?.user?.email?.trim().toLowerCase() === "sujj4646@gmail.com" &&
+    form?.isAcceptingResponses !== false;
+
+  const requestDeleteResponse = (e: React.MouseEvent, responseId: string) => {
+    e.stopPropagation();
+    if (!canDelete) return;
+    setConfirmDeleteId(responseId);
+  };
+
+  const confirmDelete = async () => {
+    if (!confirmDeleteId) return;
+    const responseId = confirmDeleteId;
+    setConfirmDeleteId(null);
+    setDeletingId(responseId);
+    const res = await deleteFormResponse(responseId, id);
+    if (res.success) {
+      setResponses((prev) => prev.filter((r) => r._id !== responseId));
+      if (selectedResponse?._id === responseId) setSelectedResponse(null);
+      setStatusModal({
+        title: "Response Deleted",
+        message: "The submission and its uploaded images have been permanently deleted.",
+        type: "success",
+      });
+    } else {
+      setStatusModal({
+        title: "Delete Failed",
+        message: res.error || "Failed to delete response.",
+        type: "error",
+      });
+    }
+    setDeletingId(null);
   };
 
   const formatDate = (dateStr: string) => {
@@ -244,9 +289,95 @@ export default function FormResponsesPage({ params }: { params: Promise<{ id: st
                         {isVerifying ? "Verifying..." : "Mark as Paid & Send Ticket"}
                       </button>
                     )}
+                    {canDelete && (
+                      <button
+                        type="button"
+                        disabled={deletingId === selectedResponse._id}
+                        onClick={(e) => requestDeleteResponse(e, selectedResponse._id)}
+                        className="mt-3 bg-red-500/15 hover:bg-red-500/30 border border-red-500/30 text-red-400 font-bold py-2 px-4 rounded-xl w-full transition-colors disabled:opacity-50"
+                      >
+                        {deletingId === selectedResponse._id ? "Deleting..." : "Delete Response"}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Custom Delete Confirmation Modal */}
+      <AnimatePresence>
+        {confirmDeleteId && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+            onClick={() => setConfirmDeleteId(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-gray-900 border border-white/15 rounded-2xl w-full max-w-md p-6 shadow-2xl"
+            >
+              <h3 className="text-lg font-bold text-white mb-2">Delete Response?</h3>
+              <p className="text-sm text-gray-400 mb-6">
+                This will permanently delete this submission and any uploaded images from Cloudinary. This action cannot be undone.
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteId(null)}
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-gray-200 text-sm font-semibold transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDelete}
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-bold transition-colors"
+                >
+                  Yes, Delete
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Custom Status / Ticket Sent Confirmation Modal */}
+      <AnimatePresence>
+        {statusModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+            onClick={() => setStatusModal(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-gray-900 border border-white/15 rounded-2xl w-full max-w-md p-6 shadow-2xl text-center"
+            >
+              <div className={`w-12 h-12 mx-auto mb-4 rounded-full flex items-center justify-center ${statusModal.type === "success" ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}`}>
+                <span className="text-xl">{statusModal.type === "success" ? "✓" : "!"}</span>
+              </div>
+              <h3 className="text-lg font-bold text-white mb-2">{statusModal.title}</h3>
+              <p className="text-sm text-gray-400 mb-6">{statusModal.message}</p>
+              <button
+                type="button"
+                onClick={() => setStatusModal(null)}
+                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors"
+              >
+                OK
+              </button>
             </motion.div>
           </motion.div>
         )}
