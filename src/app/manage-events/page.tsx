@@ -5,7 +5,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import AdminSidebar from "@/components/AdminSidebar";
 import CustomDatePicker from "@/components/CustomDatePicker";
-import { getEvents, createEvent, updateEvent, deleteEvent } from "@/app/actions";
+import { getEvents, createEvent, updateEvent, deleteEvent, toggleEventMainPage } from "@/app/actions";
 
 export default function ManageEventsPage() {
   const { data: session, status } = useSession();
@@ -90,6 +90,17 @@ export default function ManageEventsPage() {
     setNewEventName(event.name);
     setNewEventDate(event.date);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleToggleMainPage = async (event: any) => {
+    const nextVal = !event.showOnMainPage;
+    setEvents((prev) =>
+      prev.map((ev) => (ev._id === event._id ? { ...ev, showOnMainPage: nextVal } : ev))
+    );
+    const res = await toggleEventMainPage(event._id, nextVal);
+    if (!res.success) {
+      fetchEvents();
+    }
   };
 
   const handleDelete = async (id: string, name: string) => {
@@ -232,10 +243,25 @@ export default function ManageEventsPage() {
                             </button>
                           </div>
                       </div>
-                      
-
-
-
+                      {/* Show on Main Page Toggle */}
+                      <div className="pt-3 border-t border-white/10 flex items-center justify-between">
+                        <span className="text-xs font-semibold text-gray-300">Show on Main Page</span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={!!event.showOnMainPage}
+                          onClick={() => handleToggleMainPage(event)}
+                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
+                            event.showOnMainPage ? "bg-emerald-500" : "bg-white/15"
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                              event.showOnMainPage ? "translate-x-6" : "translate-x-1"
+                            }`}
+                          />
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}

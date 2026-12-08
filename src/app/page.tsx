@@ -3,44 +3,48 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import TicketCard, { TicketData } from "@/components/TicketCard";
-import { checkTicketByPhone, getEvents } from "./actions";
+import Link from "next/link";
+import { getEvents, getForms } from "./actions";
 import { motion } from "framer-motion";
 
 export default function Page() {
   const { data: session, status } = useSession();
   const router = useRouter();
   
-  const [lookupPhone, setLookupPhone] = useState("");
-  const [lookupEventId, setLookupEventId] = useState("");
-  const [events, setEvents] = useState<any[]>([]);
-  const [ticketData, setTicketData] = useState<TicketData | null>(null);
-  const [lookupError, setLookupError] = useState("");
-  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [latestEvent, setLatestEvent] = useState<any>(null);
+  const [latestForm, setLatestForm] = useState<any>(null);
+  const [isLoadingEvent, setIsLoadingEvent] = useState(true);
 
   useEffect(() => {
-    getEvents().then(data => {
+    Promise.all([getEvents(), getForms()]).then(([eventsData, formsData]) => {
       const todayStr = new Date().toISOString().split("T")[0];
-      setEvents(data.filter((e: any) => e.date >= todayStr));
+      const openForms = Array.isArray(formsData)
+        ? formsData.filter((f: any) => f.isAcceptingResponses !== false)
+        : [];
+
+      const featured = (eventsData || [])
+        .filter((e: any) => e.showOnMainPage === true && e.date >= todayStr)
+        .sort((a: any, b: any) => a.date.localeCompare(b.date));
+
+      let matchedEvent: any = null;
+      let matchedForm: any = null;
+
+      for (const ev of featured) {
+        const formForEvent = openForms.find(
+          (f: any) => f.registrationEventId === ev._id
+        );
+        if (formForEvent) {
+          matchedEvent = ev;
+          matchedForm = formForEvent;
+          break;
+        }
+      }
+
+      setLatestEvent(matchedEvent);
+      setLatestForm(matchedForm);
+      setIsLoadingEvent(false);
     });
   }, []);
-
-  const handleLookup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!lookupPhone || !lookupEventId) return;
-    setIsLookingUp(true);
-    setLookupError("");
-    setTicketData(null);
-    
-    const res = await checkTicketByPhone(lookupPhone, lookupEventId);
-    setIsLookingUp(false);
-    
-    if (res.success && res.ticket) {
-      setTicketData(res.ticket as TicketData);
-    } else {
-      setLookupError(res.error || "Ticket not found");
-    }
-  };
 
   const formatEventDate = (dateStr: string) => {
     if (!dateStr) return "";
@@ -123,76 +127,82 @@ export default function Page() {
           <div className="flex-1 w-full max-w-md relative animate-slideUpFade" style={{ animationDelay: '0.2s' }}>
             <div className="absolute inset-0 bg-gradient-to-br from-[#E86A28] to-[#1E4E8C] rounded-3xl blur-2xl opacity-10 animate-pulse-slow"></div>
             <div className="relative bg-white/70 backdrop-blur-2xl border border-white/50 p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.06)]">
-              {ticketData ? (
-                <div className="animate-fadeIn">
-                  <button 
-                    onClick={() => setTicketData(null)}
-                    className="mb-6 text-gray-500 hover:text-gray-900 transition-colors text-sm font-bold flex items-center gap-2 bg-gray-100/80 px-4 py-2 rounded-full w-fit"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                    Back to Search
-                  </button>
-                  <TicketCard ticket={ticketData} />
+              {isLoadingEvent ? (
+                <div className="py-16 flex flex-col items-center justify-center gap-3">
+                  <div className="w-8 h-8 border-4 border-[#E86A28] border-t-transparent rounded-full animate-spin" />
+                  <p className="text-sm font-medium text-gray-500">Loading latest event...</p>
                 </div>
-              ) : (
-                <>
-                  <div className="mb-8">
-                    <h3 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">Your Boarding Pass 🎫</h3>
-                    <p className="text-gray-600 font-medium">Enter your number to retrieve your ticket.</p>
+              ) : latestEvent ? (
+                <div className="space-y-7">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#E86A28]">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#E86A28]" />
+                        Featured Event
+                      </span>
+                      <span className="text-xs font-semibold text-gray-500">
+                        {formatEventDate(latestEvent.date)}
+                      </span>
+                    </div>
+
+                    <h3 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight leading-snug">
+                      {latestEvent.name}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-100 text-gray-600 text-xs font-medium">
+                        <svg className="w-3.5 h-3.5 text-[#E86A28]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                        {formatEventDate(latestEvent.date)}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-[#1E4E8C] text-xs font-medium">
+                        Digital Pass Included
+                      </span>
+                    </div>
                   </div>
-                  
-                  {lookupError && (
-                    <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-600 text-sm font-bold text-center animate-shake">
-                      {lookupError}
+
+                  <div className="h-px bg-gradient-to-r from-gray-200 via-gray-200/60 to-transparent" />
+
+                  {latestForm?.shareId ? (
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between gap-4 p-4 rounded-2xl bg-white/80 border border-gray-200/90">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-0.5">
+                            Registration
+                          </p>
+                          <p className="text-sm font-bold text-gray-900 truncate">
+                            {latestForm.name}
+                          </p>
+                        </div>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold shrink-0">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          Open
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/f/${latestForm.shareId}`}
+                        className="group w-full bg-gradient-to-r from-[#1E4E8C] to-[#E86A28] hover:opacity-95 text-white font-bold py-3.5 px-6 rounded-xl shadow-[0_6px_18px_rgba(30,78,140,0.2)] transition-all duration-200 hover:shadow-[0_8px_24px_rgba(232,106,40,0.28)] active:scale-[0.99] flex justify-center items-center gap-2 text-base"
+                      >
+                        <span>Register Now</span>
+                        <svg className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-xl bg-gray-50 border border-gray-200/80 text-gray-500 text-sm font-medium text-center">
+                      Registration details will be announced shortly.
                     </div>
                   )}
-
-                  <form onSubmit={handleLookup} className="space-y-5">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Phone Number</label>
-                      <input
-                        type="tel"
-                        required
-                        value={lookupPhone}
-                        onChange={(e) => setLookupPhone(e.target.value)}
-                        disabled={isLookingUp}
-                        className="w-full bg-white/80 border border-gray-200 rounded-2xl px-5 py-4 text-gray-900 focus:outline-none focus:border-[#E86A28] focus:ring-2 focus:ring-[#E86A28]/20 transition-all font-medium text-lg placeholder-gray-400 shadow-sm"
-                        placeholder="+91 98765 43210"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Select Event</label>
-                      <div className="relative">
-                        <select
-                          required
-                          value={lookupEventId}
-                          onChange={(e) => setLookupEventId(e.target.value)}
-                          disabled={isLookingUp || events.length === 0}
-                          className="w-full bg-white/80 border border-gray-200 rounded-2xl px-5 py-4 text-gray-900 appearance-none focus:outline-none focus:border-[#1E4E8C] focus:ring-2 focus:ring-[#1E4E8C]/20 transition-all font-medium text-lg cursor-pointer shadow-sm"
-                        >
-                          <option value="" disabled>Choose your adventure...</option>
-                          {events.map(t => (
-                            <option key={t._id} value={t._id}>{t.name} ({formatEventDate(t.date)})</option>
-                          ))}
-                        </select>
-                        <div className="absolute inset-y-0 right-0 flex items-center pr-5 pointer-events-none text-gray-400">
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7"></path></svg>
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={!lookupPhone || !lookupEventId || isLookingUp}
-                      className="w-full bg-gradient-to-r from-[#1E4E8C] to-[#E86A28] hover:opacity-90 disabled:opacity-50 text-white font-black py-4 px-6 rounded-2xl shadow-[0_8px_20px_rgba(232,106,40,0.3)] transition-all duration-300 hover:scale-[1.02] active:scale-95 flex justify-center items-center text-lg mt-4"
-                    >
-                      {isLookingUp ? (
-                        <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      ) : (
-                        'Retrieve Ticket'
-                      )}
-                    </button>
-                  </form>
-                </>
+                </div>
+              ) : (
+                <div className="py-10 text-center space-y-2">
+                  <h3 className="text-2xl font-black text-gray-900">Stay Tuned ✨</h3>
+                  <p className="text-gray-600 font-medium text-sm">
+                    New experiences and events are coming soon.
+                  </p>
+                </div>
               )}
             </div>
           </div>

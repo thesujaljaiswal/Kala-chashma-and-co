@@ -10,6 +10,7 @@ export interface IEvent extends Document {
   date: string;
   shareId: string;
   stations: IStation[];
+  showOnMainPage?: boolean;
   createdAt: Date;
 }
 
@@ -23,6 +24,7 @@ const EventSchema = new Schema<IEvent>({
   date: { type: String, required: true },
   shareId: { type: String, required: true, unique: true },
   stations: [StationSchema],
+  showOnMainPage: { type: Boolean, default: false },
   createdAt: { type: Date, default: Date.now },
 });
 

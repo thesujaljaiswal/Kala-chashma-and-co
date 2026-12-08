@@ -66,6 +66,17 @@ export async function updateEvent(id: string, name: string, date: string, statio
   }
 }
 
+export async function toggleEventMainPage(id: string, showOnMainPage: boolean) {
+  try {
+    await dbConnect();
+    await EventModel.findByIdAndUpdate(id, { showOnMainPage });
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to toggle event main page:", error);
+    return { success: false };
+  }
+}
+
 export async function deleteEvent(id: string) {
   try {
     await dbConnect();
