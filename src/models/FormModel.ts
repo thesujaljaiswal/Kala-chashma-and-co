@@ -6,6 +6,8 @@ export interface IFormField {
   type: "text" | "dropdown" | "radio" | "checkbox" | "number" | "email" | "undertaking" | "file" | "dynamic_pricing";
   options?: string[]; // for dropdown, radio, checkbox
   dynamicPricingOptions?: { label: string; price: number }[]; // for dynamic_pricing
+  min?: number; // for number range
+  max?: number; // for number range
   required: boolean;
 }
 
@@ -36,6 +38,8 @@ const FormFieldSchema = new mongoose.Schema({
   type: { type: String, enum: ["text", "dropdown", "radio", "checkbox", "number", "email", "undertaking", "file", "dynamic_pricing"], required: true },
   options: { type: [String], default: [] },
   dynamicPricingOptions: { type: [DynamicPricingOptionSchema], default: [] },
+  min: { type: Number },
+  max: { type: Number },
   required: { type: Boolean, default: false }
 });
 

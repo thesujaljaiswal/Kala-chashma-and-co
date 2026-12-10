@@ -1388,15 +1388,29 @@ export default function EmberTheme({
                         </div>
                       ) : (
                         /* Text, Email, Number */
-                        <input
-                          type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
-                          required={field.required}
-                          value={responses[field.label] || ""}
-                          onChange={(e) => setResponses({ ...responses, [field.label]: e.target.value })}
-                          disabled={isSubmitting}
-                          className="w-full bg-[#0b1420] border border-orange-500/20 rounded-xl px-4 py-3.5 text-amber-50 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all placeholder-amber-200/30 font-medium text-base shadow-inner"
-                          placeholder={field.type === 'email' ? 'your.email@example.com' : field.type === 'number' ? 'e.g. 9876543210' : 'Type your answer here...'}
-                        />
+                        <div>
+                          <input
+                            type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
+                            min={field.type === 'number' ? field.min : undefined}
+                            max={field.type === 'number' ? field.max : undefined}
+                            required={field.required}
+                            value={responses[field.label] || ""}
+                            onChange={(e) => setResponses({ ...responses, [field.label]: e.target.value })}
+                            disabled={isSubmitting}
+                            className="w-full bg-[#0b1420] border border-orange-500/20 rounded-xl px-4 py-3.5 text-amber-50 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-all placeholder-amber-200/30 font-medium text-base shadow-inner"
+                            placeholder={field.type === 'email' ? 'your.email@example.com' : field.type === 'number' ? 'e.g. 9876543210' : 'Type your answer here...'}
+                          />
+                          {field.type === 'number' && responses[field.label] !== undefined && responses[field.label] !== '' && (
+                            <>
+                              {field.min !== undefined && field.min !== null && Number(responses[field.label]) < field.min && (
+                                <p className="text-red-400 text-xs font-medium mt-1.5 px-1">Please enter {field.label} above {field.min}</p>
+                              )}
+                              {field.max !== undefined && field.max !== null && Number(responses[field.label]) > field.max && (
+                                <p className="text-red-400 text-xs font-medium mt-1.5 px-1">Please enter {field.label} below {field.max}</p>
+                              )}
+                            </>
+                          )}
+                        </div>
                       )}
                     </div>
                   ))}

@@ -558,6 +558,61 @@ export default function ManageFormsPage() {
                             </div>
                           </div>
                         </div>
+
+                        {field.type === 'number' && (
+                          <div className="bg-blue-500/5 border border-blue-500/20 p-4 rounded-xl sm:ml-10 space-y-3">
+                            <label className="inline-flex items-center gap-2 text-xs font-bold text-blue-400 uppercase tracking-wider cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(field.hasRange || field.min !== undefined || field.max !== undefined)}
+                                onChange={(e) => {
+                                  const updated = [...customFields];
+                                  if (e.target.checked) {
+                                    updated[index].hasRange = true;
+                                  } else {
+                                    updated[index].hasRange = false;
+                                    delete updated[index].min;
+                                    delete updated[index].max;
+                                  }
+                                  setCustomFields(updated);
+                                }}
+                                className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-blue-500 focus:ring-blue-500 transition-colors"
+                              />
+                              Set Range (Optional)
+                            </label>
+
+                            {(field.hasRange || field.min !== undefined || field.max !== undefined) && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div>
+                                  <label className="block text-xs font-semibold text-gray-400 mb-1">Min Value</label>
+                                  <input
+                                    type="number"
+                                    value={field.min ?? ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value === "" ? undefined : Number(e.target.value);
+                                      updateCustomField(index, "min", val);
+                                    }}
+                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder-gray-600"
+                                    placeholder="e.g. 18"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-xs font-semibold text-gray-400 mb-1">Max Value</label>
+                                  <input
+                                    type="number"
+                                    value={field.max ?? ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value === "" ? undefined : Number(e.target.value);
+                                      updateCustomField(index, "max", val);
+                                    }}
+                                    className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder-gray-600"
+                                    placeholder="e.g. 100"
+                                  />
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                         
                         {(field.type === 'dropdown' || field.type === 'radio' || field.type === 'checkbox' || field.type === 'dynamic_pricing') && (
                           <div className={`${field.type === 'radio' ? 'bg-purple-500/5 border-purple-500/20' : field.type === 'checkbox' ? 'bg-emerald-500/5 border-emerald-500/20' : field.type === 'dynamic_pricing' ? 'bg-orange-500/5 border-orange-500/20' : 'bg-indigo-500/5 border-indigo-500/20'} p-4 rounded-xl border sm:ml-10`}>

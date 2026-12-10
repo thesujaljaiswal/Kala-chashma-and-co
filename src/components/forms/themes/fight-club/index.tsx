@@ -300,15 +300,29 @@ export default function FightClubTheme({
                       )}
                     </div>
                   ) : (
-                    <input
-                      type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
-                      required={field.required}
-                      value={responses[field.label] || ""}
-                      onChange={(e) => setResponses({ ...responses, [field.label]: e.target.value })}
-                      disabled={isSubmitting}
-                      className="w-full bg-[#111] border-b-2 border-[#333] border-t-0 border-x-0 rounded-none px-4 py-4 text-white focus:outline-none focus:border-[#e63946] focus:bg-[#1a1a1a] transition-all placeholder-gray-700 font-mono text-base uppercase font-bold"
-                      placeholder={field.type === 'email' ? 'TYLER.DURDEN@PAPERSTREET.COM' : field.type === 'number' ? '0000' : 'INPUT RAW DATA...'}
-                    />
+                    <div>
+                      <input
+                        type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
+                        min={field.type === 'number' ? field.min : undefined}
+                        max={field.type === 'number' ? field.max : undefined}
+                        required={field.required}
+                        value={responses[field.label] || ""}
+                        onChange={(e) => setResponses({ ...responses, [field.label]: e.target.value })}
+                        disabled={isSubmitting}
+                        className="w-full bg-[#111] border-b-2 border-[#333] border-t-0 border-x-0 rounded-none px-4 py-4 text-white focus:outline-none focus:border-[#e63946] focus:bg-[#1a1a1a] transition-all placeholder-gray-700 font-mono text-base uppercase font-bold"
+                        placeholder={field.type === 'email' ? 'TYLER.DURDEN@PAPERSTREET.COM' : field.type === 'number' ? '0000' : 'INPUT RAW DATA...'}
+                      />
+                      {field.type === 'number' && responses[field.label] !== undefined && responses[field.label] !== '' && (
+                        <>
+                          {field.min !== undefined && field.min !== null && Number(responses[field.label]) < field.min && (
+                            <p className="text-[#e63946] text-xs font-mono font-bold mt-1.5 px-1 uppercase">Please enter {field.label} above {field.min}</p>
+                          )}
+                          {field.max !== undefined && field.max !== null && Number(responses[field.label]) > field.max && (
+                            <p className="text-[#e63946] text-xs font-mono font-bold mt-1.5 px-1 uppercase">Please enter {field.label} below {field.max}</p>
+                          )}
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}

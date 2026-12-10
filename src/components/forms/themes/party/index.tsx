@@ -658,15 +658,29 @@ export default function PartyTheme({
                       )}
                     </div>
                   ) : (
-                    <input
-                      type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
-                      required={field.required}
-                      value={responses[field.label] || ""}
-                      onChange={(e) => setResponses({ ...responses, [field.label]: e.target.value })}
-                      disabled={isSubmitting}
-                      className="w-full bg-[#1a1a24] border border-white/10 rounded-xl px-4 py-3.5 text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all placeholder-gray-600 font-medium"
-                      placeholder={field.type === 'email' ? 'email@example.com' : field.type === 'number' ? '0' : 'Enter details...'}
-                    />
+                    <div>
+                      <input
+                        type={field.type === 'number' ? 'number' : field.type === 'email' ? 'email' : 'text'}
+                        min={field.type === 'number' ? field.min : undefined}
+                        max={field.type === 'number' ? field.max : undefined}
+                        required={field.required}
+                        value={responses[field.label] || ""}
+                        onChange={(e) => setResponses({ ...responses, [field.label]: e.target.value })}
+                        disabled={isSubmitting}
+                        className="w-full bg-[#1a1a24] border border-white/10 rounded-xl px-4 py-3.5 text-white focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 transition-all placeholder-gray-600 font-medium"
+                        placeholder={field.type === 'email' ? 'email@example.com' : field.type === 'number' ? '0' : 'Enter details...'}
+                      />
+                      {field.type === 'number' && responses[field.label] !== undefined && responses[field.label] !== '' && (
+                        <>
+                          {field.min !== undefined && field.min !== null && Number(responses[field.label]) < field.min && (
+                            <p className="text-red-400 text-xs font-medium mt-1.5 px-1">Please enter {field.label} above {field.min}</p>
+                          )}
+                          {field.max !== undefined && field.max !== null && Number(responses[field.label]) > field.max && (
+                            <p className="text-red-400 text-xs font-medium mt-1.5 px-1">Please enter {field.label} below {field.max}</p>
+                          )}
+                        </>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}
