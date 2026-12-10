@@ -61,7 +61,9 @@ export default function PublicFormPage({ params }: { params: Promise<{ shareId: 
       if (field.required && !value) {
         setErrorMsg(`Please answer: ${field.label}`);
         setErrorField(field.label);
-        document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        requestAnimationFrame(() => {
+          document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
         return;
       }
       
@@ -70,7 +72,9 @@ export default function PublicFormPage({ params }: { params: Promise<{ shareId: 
         if (!emailRegex.test(value)) {
           setErrorMsg(`Please enter a valid email for: ${field.label}`);
           setErrorField(field.label);
-          document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          requestAnimationFrame(() => {
+            document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           return;
         }
       }
@@ -80,19 +84,25 @@ export default function PublicFormPage({ params }: { params: Promise<{ shareId: 
         if (isNaN(num)) {
           setErrorMsg(`Please enter a valid number for: ${field.label}`);
           setErrorField(field.label);
-          document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          requestAnimationFrame(() => {
+            document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           return;
         }
         if (field.min !== undefined && field.min !== null && num < field.min) {
           setErrorMsg(`${field.label} must be at least ${field.min}`);
           setErrorField(field.label);
-          document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          requestAnimationFrame(() => {
+            document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           return;
         }
         if (field.max !== undefined && field.max !== null && num > field.max) {
           setErrorMsg(`${field.label} must be at most ${field.max}`);
           setErrorField(field.label);
-          document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          requestAnimationFrame(() => {
+            document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
           return;
         }
       }
@@ -100,7 +110,9 @@ export default function PublicFormPage({ params }: { params: Promise<{ shareId: 
       if (field.type === 'undertaking' && responses[field.label] !== 'Accepted') {
         setErrorMsg(`You must accept the undertaking: ${field.label}`);
         setErrorField(field.label);
-        document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        requestAnimationFrame(() => {
+          document.getElementById(`field-${field.label.replace(/\s+/g, '-')}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
         return;
       }
     }
@@ -207,7 +219,11 @@ export default function PublicFormPage({ params }: { params: Promise<{ shareId: 
   const themeProps = {
     form,
     responses,
-    setResponses,
+    setResponses: (val: any) => {
+      setResponses(val);
+      if (errorMsg) setErrorMsg("");
+      if (errorField) setErrorField(null);
+    },
     isSubmitting,
     paymentConfirmed,
     setPaymentConfirmed,

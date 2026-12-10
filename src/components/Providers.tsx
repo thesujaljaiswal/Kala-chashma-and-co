@@ -4,10 +4,10 @@ import { SessionProvider } from "next-auth/react";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
-    const handleWheel = (e: WheelEvent) => {
+    const handleWheel = () => {
       const active = document.activeElement;
       if (active instanceof HTMLInputElement && active.type === "number") {
-        e.preventDefault();
+        active.blur();
       }
     };
 
